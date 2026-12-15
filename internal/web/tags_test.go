@@ -41,6 +41,49 @@ func TestHandleTags(t *testing.T) {
 	assert.Contains(t, body, "test-tag")
 }
 
+func TestHandleTags_SortedByPostCount(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	one, five := 1, 5
+	tags := []types.Tag{
+		{Name: "no-count", CreatedAt: now, UpdatedAt: now},
+		{Name: "one-post-b", PostCount: &one, CreatedAt: now, UpdatedAt: now},
+		{Name: "one-post-a", PostCount: &one, CreatedAt: now, UpdatedAt: now},
+		{Name: "five-posts", PostCount: &five, CreatedAt: now, UpdatedAt: now},
+	}
+	cats := []types.TagCategory{}
+
+	app := newTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/api/v1/tags") {
+			jsonResponse(w, http.StatusOK, client.TagsResponse{Items: &tags})
+			return
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/v1/tagCategories") {
+			jsonResponse(w, http.StatusOK, client.TagCategoriesResponse{Items: &cats})
+			return
+		}
+		http.NotFound(w, r)
+	}))
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/tags", nil)
+	w := httptest.NewRecorder()
+	app.handleTags(w, req)
+
+	body := w.Body.String()
+	require.Equal(t, http.StatusOK, w.Code, "body = %s", body)
+	fiveIndex := strings.Index(body, `data-value="five-posts"`)
+	oneAIndex := strings.Index(body, `data-value="one-post-a"`)
+	oneBIndex := strings.Index(body, `data-value="one-post-b"`)
+	noCountIndex := strings.Index(body, `data-value="no-count"`)
+	require.NotEqual(t, -1, fiveIndex)
+	require.NotEqual(t, -1, oneAIndex)
+	require.NotEqual(t, -1, oneBIndex)
+	require.NotEqual(t, -1, noCountIndex)
+	assert.Less(t, fiveIndex, oneAIndex, "tags with more posts are listed first")
+	assert.Less(t, oneAIndex, oneBIndex, "tags with equal post counts are listed by name")
+	assert.Less(t, oneBIndex, noCountIndex, "tags without a post count are listed last")
+}
+
 func TestFetchAllTagCategories(t *testing.T) {
 	t.Parallel()
 	firstCursor := "next-page"
