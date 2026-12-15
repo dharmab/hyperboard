@@ -1,8 +1,10 @@
 package web
 
 import (
+	"cmp"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/dharmab/hyperboard/pkg/client"
@@ -37,6 +39,19 @@ func (a *app) handleTags(w http.ResponseWriter, r *http.Request) {
 		}
 		cursor = resp.JSON200.Cursor
 	}
+
+	// Sort by post count descending, then by name
+	postCount := func(tag types.Tag) int {
+		if tag.PostCount == nil {
+			return 0
+		}
+		return *tag.PostCount
+	}
+	slices.SortFunc(allTags, func(a, b types.Tag) int {
+		byPostCount := cmp.Compare(postCount(b), postCount(a))
+		byName := strings.Compare(a.Name, b.Name)
+		return cmp.Or(byPostCount, byName)
+	})
 
 	// Fetch categories for color map
 	categories, err := a.fetchAllTagCategories(ctx)
