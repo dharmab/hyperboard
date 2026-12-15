@@ -8,6 +8,9 @@ import (
 const (
 	maxFormBody   int64 = 1 << 20 // 1MB for regular form submissions
 	maxUploadBody int64 = 8 << 30 // 8GB for file uploads
+	// maxThumbnailBody limits thumbnail uploads. The post page uploads video
+	// frames as lossless PNG, which can exceed 20MB for a 4K frame.
+	maxThumbnailBody int64 = 64 << 20
 )
 
 // maxBody wraps a handler to limit the request body size.
@@ -56,7 +59,7 @@ func (a *app) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /search.json", a.handleSearchJSON)
 	mux.HandleFunc("/posts/{id}/note", maxBody(maxFormBody, a.handlePostNote))
 	mux.HandleFunc("/posts/{id}/tags", maxBody(maxFormBody, a.handlePostTags))
-	mux.HandleFunc("POST /posts/{id}/regenerate-thumbnail", a.handleRegenerateThumbnail)
+	mux.HandleFunc("PUT /posts/{id}/thumbnail", maxBody(maxThumbnailBody, a.handleReplaceThumbnail))
 	mux.HandleFunc("/posts/{id}/tags/{tag}", maxBody(maxFormBody, a.handlePostTags))
 	mux.HandleFunc("/tag-suggestions", a.handleTagSuggestions)
 	mux.HandleFunc("/upload", maxBody(maxUploadBody, a.handleUpload))
