@@ -3,6 +3,7 @@ package web
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -601,4 +602,54 @@ func TestHandleTagSuggestions_CappedAt20(t *testing.T) {
 	resultCount := strings.Count(body, "ac-item")
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, 20, resultCount)
+}
+
+func TestHandleReplaceThumbnail_ForwardsImageToAPI(t *testing.T) {
+	t.Parallel()
+	postID := types.ID(uuid.NewV4())
+	apiPath := "/api/v1/posts/" + postID.String() + "/thumbnail"
+
+	var receivedContentType, receivedBody string
+	app := newTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPut || r.URL.Path != apiPath {
+			http.NotFound(w, r)
+			return
+		}
+		receivedContentType = r.Header.Get("Content-Type")
+		body, _ := io.ReadAll(r.Body)
+		receivedBody = string(body)
+		jsonResponse(w, http.StatusOK, types.Post{ID: postID})
+	}))
+
+	mux := http.NewServeMux()
+	app.registerRoutes(mux)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/posts/"+postID.String()+"/thumbnail", strings.NewReader("png-data"))
+	req.Header.Set("Content-Type", "image/png")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusNoContent, w.Code)
+	assert.Equal(t, "image/png", receivedContentType)
+	assert.Equal(t, "png-data", receivedBody)
+}
+
+func TestHandleReplaceThumbnail_RejectsNonImage(t *testing.T) {
+	t.Parallel()
+	postID := types.ID(uuid.NewV4())
+
+	apiCalled := false
+	app := newTestApp(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		apiCalled = true
+		http.NotFound(w, r)
+	}))
+
+	mux := http.NewServeMux()
+	app.registerRoutes(mux)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/posts/"+postID.String()+"/thumbnail", strings.NewReader("text"))
+	req.Header.Set("Content-Type", "text/plain")
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	assert.Equal(t, http.StatusUnsupportedMediaType, w.Code)
+	assert.False(t, apiCalled, "expected the API not to be called")
 }

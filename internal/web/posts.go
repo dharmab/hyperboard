@@ -303,7 +303,9 @@ func (a *app) handleSearchJSON(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(resp.Body)
 }
 
-func (a *app) handleRegenerateThumbnail(w http.ResponseWriter, r *http.Request) {
+// handleReplaceThumbnail replaces a post's thumbnail with the image in the
+// request body. The post page uses it to upload the displayed video frame.
+func (a *app) handleReplaceThumbnail(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	id := r.PathValue("id")
 
@@ -313,17 +315,24 @@ func (a *app) handleRegenerateThumbnail(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	resp, err := a.api.RegeneratePostThumbnailWithResponse(ctx, types.ID(postID))
-	if err != nil {
-		http.Error(w, fmt.Sprintf("Failed to regenerate thumbnail: %v", err), http.StatusInternalServerError)
-		return
-	}
-	if resp.StatusCode() >= 400 {
-		http.Error(w, fmt.Sprintf("Failed to regenerate thumbnail: %s", resp.Body), resp.StatusCode())
+	contentType := r.Header.Get("Content-Type")
+	if !strings.HasPrefix(contentType, "image/") {
+		http.Error(w, "Thumbnail must be an image", http.StatusUnsupportedMediaType)
 		return
 	}
 
-	http.Redirect(w, r, "/posts/"+id, http.StatusSeeOther)
+	resp, err := a.api.ReplacePostThumbnailWithBodyWithResponse(ctx, types.ID(postID), contentType, r.Body)
+	if err != nil {
+		http.Error(w, fmt.Sprintf("Failed to replace thumbnail: %v", err), http.StatusInternalServerError)
+		return
+	}
+	if resp.StatusCode() >= 400 {
+		http.Error(w, fmt.Sprintf("Failed to replace thumbnail: %s", resp.Body), resp.StatusCode())
+		return
+	}
+
+	log.Info().Stringer("id", postID).Msg("replaced post thumbnail")
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a *app) handleTagSuggestions(w http.ResponseWriter, r *http.Request) {

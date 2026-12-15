@@ -12,6 +12,110 @@
   });
 })();
 
+// Replace the thumbnail with the video frame that is currently displayed
+(function () {
+  var button = document.getElementById("btn-thumbnail-from-frame");
+  if (!button) return;
+  var label = button.textContent;
+
+  // Calls onDecoded once the browser has decoded the frame at the video's
+  // current position, or onError if the video fails to load.
+  function waitForDecodedFrame(video, onDecoded, onError) {
+    function frameIsDecoded() {
+      // HAVE_CURRENT_DATA means the browser has decoded the displayed frame.
+      var hasCurrentData =
+        video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA;
+      var hasDimensions = video.videoWidth > 0;
+      return hasCurrentData && hasDimensions && !video.seeking;
+    }
+
+    if (frameIsDecoded()) {
+      onDecoded();
+      return;
+    }
+
+    var progressEvents = ["loadeddata", "seeked", "canplay"];
+    function removeListeners() {
+      progressEvents.forEach(function (name) {
+        video.removeEventListener(name, checkFrame);
+      });
+      video.removeEventListener("error", fail);
+    }
+    function checkFrame() {
+      if (!frameIsDecoded()) return;
+      removeListeners();
+      onDecoded();
+    }
+    function fail() {
+      removeListeners();
+      onError();
+    }
+    progressEvents.forEach(function (name) {
+      video.addEventListener(name, checkFrame);
+    });
+    video.addEventListener("error", fail);
+    // With the default preload value, a browser may load only metadata until
+    // playback starts, so no frame would ever be decoded.
+    // https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/video#preload
+    video.preload = "auto";
+  }
+
+  function uploadFrame(video, postId) {
+    var canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+
+    button.textContent = label;
+    // PNG is lossless, so the server's WebP encoding is the only lossy step.
+    canvas.toBlob(function (blob) {
+      fetch("/posts/" + postId + "/thumbnail", {
+        method: "PUT",
+        headers: { "Content-Type": "image/png" },
+        body: blob,
+      })
+        .then(function (resp) {
+          if (resp.ok) {
+            button.textContent = "Thumbnail Updated";
+            setTimeout(function () {
+              button.textContent = label;
+            }, 2000);
+            return;
+          }
+          return resp.text().then(function (text) {
+            alert(text);
+          });
+        })
+        .catch(function (err) {
+          alert("Failed to replace thumbnail: " + err);
+        })
+        .finally(function () {
+          button.disabled = false;
+        });
+    }, "image/png");
+  }
+
+  button.addEventListener("click", function () {
+    var video = document.querySelector("#post-media video");
+    var postId = document
+      .querySelector("[data-post-id]")
+      .getAttribute("data-post-id");
+    button.disabled = true;
+    button.textContent = "Loading Frame…";
+    waitForDecodedFrame(
+      video,
+      function () {
+        uploadFrame(video, postId);
+      },
+      function () {
+        alert("Failed to load the video frame.");
+        button.textContent = label;
+        button.disabled = false;
+      },
+    );
+  });
+})();
+
 // Tag autocomplete selection: click the Add button
 document.addEventListener("ac-select", function (e) {
   var tagInput = document.getElementById("tag-input");
