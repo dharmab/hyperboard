@@ -1,16 +1,16 @@
 (function () {
-  var tables = document.querySelectorAll("table.data-table");
+  const tables = document.querySelectorAll("table.data-table");
   tables.forEach(function (table) {
-    var headers = table.querySelectorAll("th.sortable");
+    const headers = table.querySelectorAll("th.sortable");
     headers.forEach(function (th) {
       th.style.cursor = "pointer";
       th.addEventListener("click", function () {
-        var col = th.cellIndex;
-        var type = th.dataset.type;
-        var wasUnsorted =
+        const col = th.cellIndex;
+        const type = th.dataset.type;
+        const wasUnsorted =
           !th.classList.contains("sorted-asc") &&
           !th.classList.contains("sorted-desc");
-        var asc;
+        let asc;
         if (wasUnsorted) {
           asc = type !== "number";
         } else {
@@ -20,21 +20,21 @@
           h.classList.remove("sorted-asc", "sorted-desc");
         });
         th.classList.add(asc ? "sorted-asc" : "sorted-desc");
-        var tbody = table.querySelector("tbody");
-        var rows = Array.from(tbody.querySelectorAll("tr"));
+        const tbody = table.querySelector("tbody");
+        const rows = Array.from(tbody.querySelectorAll("tr"));
         rows.sort(function (a, b) {
-          var av = a.cells[col].dataset.value;
-          var bv = b.cells[col].dataset.value;
-          var cmp;
+          const av = a.cells[col].dataset.value;
+          const bv = b.cells[col].dataset.value;
+          let cmp;
           if (type === "number") {
-            cmp = parseInt(av, 10) - parseInt(bv, 10);
+            cmp = Number(av) - Number(bv);
           } else {
             cmp = av.localeCompare(bv, undefined, { sensitivity: "base" });
           }
           return asc ? cmp : -cmp;
         });
         rows.forEach(function (r) {
-          tbody.appendChild(r);
+          tbody.append(r);
         });
       });
     });

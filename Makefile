@@ -1,4 +1,4 @@
-.PHONY: help install-deps install-javascript-deps build-images build-image-hyperboard-api build-image-hyperboard-async build-image-hyperboard-web build-image-hyperboardctl generate lint format test coverage govulncheck lint-go lint-javascript format-go format-javascript lint-tilt start stop ci clean
+.PHONY: help install-deps build-images build-image-hyperboard-api build-image-hyperboard-async build-image-hyperboard-web build-image-hyperboardctl generate lint format test coverage govulncheck lint-go lint-javascript format-go format-javascript lint-tilt start stop ci clean
 
 .DEFAULT_GOAL := help
 
@@ -9,10 +9,6 @@ help: ## Show available targets
 
 install-deps: ## Install development dependencies via Homebrew
 	brew install go k3d tilt oven-sh/bun/bun
-	$(MAKE) install-javascript-deps
-
-install-javascript-deps: ## Install locked JavaScript dependencies
-	bun install --frozen-lockfile
 
 build-images: build-image-hyperboard-web build-image-hyperboard-api build-image-hyperboard-async build-image-hyperboardctl ## Build all container images
 
@@ -36,10 +32,10 @@ format-go: ## Format Go source code
 	go fix $(GO_PACKAGES)
 	find . -type d -name node_modules -prune -o -type f -name '*.go' -exec gofmt -s -w {} +
 
-lint-javascript: install-javascript-deps ## Lint JavaScript source code
+lint-javascript: ## Lint JavaScript source code
 	bun run lint
 
-format-javascript: install-javascript-deps ## Format JavaScript source code
+format-javascript: ## Format JavaScript source code
 	bun run format
 
 test: ## Run tests

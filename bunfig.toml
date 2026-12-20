@@ -7,3 +7,38 @@ ignorePatterns = [
   "**/*.min.js",
   "internal/web/templates/**",
 ]
+
+[lint]
+maxWarnings = 0
+ignorePatterns = [
+  "**/node_modules/**",
+  "**/vendor/**",
+  "**/vendored/**",
+  "**/*.min.js",
+]
+
+[lint.categories]
+correctness = "error"
+suspicious = "error"
+pedantic = "error"
+perf = "error"
+
+[lint.rules]
+eqeqeq = "error"
+no-var = "error"
+prefer-const = "error"
+# The static scripts end promise chains with then() callbacks that only have
+# side effects, and a bare return to satisfy this rule fails no-useless-return.
+"promise/always-return" = "off"
+# Splitting functions and files to meet a line count adds indirection
+# without fixing a defect.
+max-lines = "off"
+max-lines-per-function = "off"
+
+[lint.globals]
+htmx = "readonly"
+
+[[lint.overrides]]
+# app.js defines showError as a global function.
+files = ["internal/web/static/upload.js"]
+globals = { showError = "readonly" }

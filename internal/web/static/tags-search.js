@@ -1,11 +1,11 @@
 (function () {
-  var input = document.getElementById("tags-search");
-  var tbody = document.querySelector("#tags-table tbody");
+  const input = document.querySelector("#tags-search");
+  const tbody = document.querySelector("#tags-table tbody");
   function filterRows() {
-    var q = input.value.toLowerCase();
-    var rows = tbody.querySelectorAll("tr");
+    const q = input.value.toLowerCase();
+    const rows = tbody.querySelectorAll("tr");
     rows.forEach(function (row) {
-      var name = row.cells[0].dataset.value.toLowerCase();
+      const name = row.cells[0].dataset.value.toLowerCase();
       row.style.display = name.includes(q) ? "" : "none";
     });
   }
